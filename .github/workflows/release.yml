@@ -1,0 +1,31 @@
+name: Copy the packs into a release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from Hugging Face
+        run: |
+          mkdir packs
+          for name in $(awk '{print $2}' SHA256SUMS); do
+            curl -sSfL --retry 4 -o "packs/$name" \
+              "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/$name"
+          done
+      - name: Check the fingerprints
+        run: cd packs && sha256sum --strict -c ../SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" packs/* SHA256SUMS LICENSE LICENSE-silero-vad \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Unchanged copies of the TinyASR packs (revision 0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239) and Silero VAD. Pulse downloads from here when Hugging Face does not answer."
